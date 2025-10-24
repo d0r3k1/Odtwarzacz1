@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pro Player — Uniwersalny Odtwarzacz</title>
+<style>
+:root{
+  --bg:#0f1724;
+  --card:#0f1724cc;
+  --glass: rgba(255,255,255,0.06);
+  --accent1: #6EE7B7;
+  --accent2: #60A5FA;
+  --muted: #9aa4b2;
+  --glass-border: rgba(255,255,255,0.06);
+  --shadow: 0 10px 30px rgba(2,6,23,0.6);
+  --glass-glow: rgba(96,165,250,0.08);
+  --radius: 14px;
+  --glass-padding: 18px;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+}
+
+/* Page */
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  background:
+    radial-gradient(1200px 400px at 10% 10%, rgba(96,165,250,0.06), transparent 10%),
+    radial-gradient(900px 300px at 90% 90%, rgba(110,231,183,0.04), transparent 10%),
+    linear-gradient(180deg, #071025 0%, #0b1320 100%);
+  color:#e6eef6;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  padding:40px 20px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:24px;
+  min-height:100vh;
+}
+
+/* Container */
+.player-wrap{
+  width:100%;
+  max-width:980px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+  border-radius: calc(var(--radius) + 6px);
+  padding:24px;
+  box-shadow: var(--shadow);
+  display:grid;
+  grid-template-columns: 360px 1fr;
+  gap:20px;
+  align-items:start;
+  backdrop-filter: blur(8px) saturate(110%);
+  border: 1px solid rgba(255,255,255,0.03);
+}
+
+/* Left: cover + controls */
+.left {
+  background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+  border-radius: var(--radius);
+  padding: var(--glass-padding);
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+  align-items:center;
+}
+
+/* Artwork */
+.art {
+  width:100%;
+  aspect-ratio:1 / 1;
+  border-radius:12px;
+  overflow:hidden;
+  background: linear-gradient(135deg,var(--accent2),var(--accent1));
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+  box-shadow: 0 8px 30px rgba(10,20,40,0.6), 0 0 40px var(--glass-glow);
+}
+.art img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  display:block;
+  transform:scale(1.02);
+  transition:transform .6s ease;
+}
+.art:active img{ transform:scale(0.98) }
+
+/* Meta */
+.meta{
+  width:100%;
+  text-align:left;
+}
+.title{ font-size:18px; font-weight:600; margin:0; color:#fff; letter-spacing:0.1px}
+.subtitle{ font-size:13px; color:var(--muted); margin-top:6px}
+
+/* Controls big */
+.controls {
+  display:flex;
+  gap:12px;
+  align-items:center;
+  width:100%;
+  justify-content:space-between;
+}
+.big-controls{
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.btn {
+  background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+  border-radius:12px;
+  padding:10px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  border:1px solid rgba(255,255,255,0.03);
+  transition:transform .12s ease, box-shadow .12s ease;
+  box-shadow: 0 4px 14px rgba(2,6,23,0.55);
+}
+.btn:active{ transform:translateY(1px) }
+.btn.play{
+  width:64px; height:64px; border-radius:18px;
+  background: linear-gradient(135deg,var(--accent2),var(--accent1));
+  box-shadow: 0 10px 30px rgba(96,165,250,0.14), 0 6px 18px rgba(6,10,22,0.6);
+  color:#042033;
+  border:none;
+}
+.icon { width:20px; height:20px; display:inline-block; }
+
+/* Progress */
+.progress-wrap{
+  width:100%;
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.time{ font-size:12px; color:var(--muted); width:50px; text-align:center }
+
+/* Stylish range */
+.range {
+  -webkit-appearance:none;
+  appearance:none;
+  height:6px;
+  border-radius:999px;
+  background:linear-gradient(90deg,var(--accent2),var(--accent1));
+  flex:1;
+  outline:none;
+  position:relative;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+}
+.range::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  width:16px;height:16px;border-radius:50%;
+  background:#ffffff;border:3px solid rgba(255,255,255,0.14);
+  box-shadow: 0 4px 14px rgba(2,6,23,0.6);
+  margin-top:-5px;
+}
+.range::-moz-range-thumb{
+  width:16px;height:16px;border-radius:50%;
+  background:#fff;border:3px solid rgba(255,255,255,0.14);
+}
+
+/* Right column (inputs + playlist) */
+.right {
+  padding: var(--glass-padding);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+  border: 1px solid rgba(255,255,255,0.02);
+  min-height:320px;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+
+/* inputs */
+.input-row{
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+.input {
+  background:rgba(255,255,255,0.02);
+  border:1px solid rgba(255,255,255,0.03);
+  border-radius:10px;
+  padding:10px 12px;
+  color:inherit;
+  outline:none;
+  flex:1;
+  font-size:14px;
+}
+.file-input {
+  padding:8px;
+  border-radius:10px;
+  border:1px dashed rgba(255,255,255,0.04);
+  background:transparent;
+  color:var(--muted);
+  cursor:pointer;
+}
+.small {
+  font-size:13px;
+  color:var(--muted);
+}
+
+/* Playlist */
+.playlist{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  margin-top:6px;
+  overflow:auto;
+  padding-right:6px;
+}
+.track{
+  display:flex;
+  gap:12px;
+  align-items:center;
+  padding:10px;
+  border-radius:10px;
+  transition:background .12s ease;
+  cursor:pointer;
+  border:1px solid transparent;
+}
+.track:hover{ background:rgba(255,255,255,0.02) }
+.track.active{
+  background: linear-gradient(90deg, rgba(96,165,250,0.08), rgba(110,231,183,0.03));
+  border-color: rgba(96,165,250,0.12);
+}
+
+/* Footer controls */
+.footer {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  margin-top:auto;
+}
+.brand{
+  font-weight:600;
+  color:var(--muted);
+  font-size:13px;
+}
+
+/* Mini player */
+.mini {
+  position:fixed;
+  right:24px;
+  bottom:24px;
+  width:320px;
+  max-width:calc(100% - 48px);
+  background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+  border-radius:12px;
+  padding:12px;
+  display:flex;
+  gap:12px;
+  align-items:center;
+  box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+  border:1px solid rgba(255,255,255,0.03);
+  z-index:999;
+  cursor:move;
+  user-select:none;
+}
+.mini .art-mini{ width:56px; height:56px; border-radius:8px; overflow:hidden; background:linear-gradient(135deg,var(--accent2),var(--accent1)); }
+.mini .meta-mini{ flex:1; min-width:0 }
+.mini .meta-mini .t{ font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.mini .mini-controls{ display:flex; gap:8px; align-items:center }
+
+/* Responsive */
+@media (max-width:880px){
+  .player-wrap{ grid-template-columns: 1fr; max-width:720px; padding:18px }
+  .left{ order:2 }
+  .right{ order:1 }
+  .mini{ right:12px; bottom:12px; width:92% }
+}
+
+/* small helper */
+.hidden{ display:none !important }
+</style>
+</head>
+<body>
+
+<div class="player-wrap" role="application" aria-label="Pro Player">
+  <!-- LEFT: artwork + controls -->
+  <div class="left" aria-hidden="false">
+    <div class="art" id="artwork" title="Artwork / cover">
+      <!-- placeholder artwork -->
+      <img id="coverImg" alt="cover image" src="" class="hidden">
+      <svg id="coverPlaceholder" width="110" height="110" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect width="24" height="24" rx="4" fill="white" fill-opacity="0.06"/>
+        <path d="M7 8h10M7 12h6M7 16h10" stroke="white" stroke-opacity="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="meta">
+      <p class="title" id="metaTitle">Brak odtwarzania</p>
+      <p class="subtitle" id="metaArtist">Wklej link, wybierz plik lub YouTube</p>
+    </div>
+
+    <div class="controls" style="width:100%">
+      <div class="big-controls">
+        <button class="btn" id="prevBtn" title="Poprzedni" aria-label="Poprzedni">
+          <!-- prev icon -->
+          <svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M6 6v12M18 6 10 12 18 18V6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+        </button>
+
+        <button class="btn play" id="playBtn" title="Odtwórz / Pauza" aria-label="Odtwórz / Pauza">
+          <svg id="playIcon" class="icon" viewBox="0 0 24 24" fill="none"><path d="M7 5v14l11-7L7 5z" fill="white"/></svg>
+          <svg id="pauseIcon" class="icon hidden" viewBox="0 0 24 24" fill="none"><path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="white"/></svg>
+        </button>
+
+        <button class="btn" id="nextBtn" title="Następny" aria-label="Następny">
+          <svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M18 6v12M6 6l8 6L6 18V6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button class="btn" id="miniToggle" title="Mini player" aria-label="Mini player">
+          <svg class="icon" viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/></svg>
+        </button>
+        <button class="btn" id="loopBtn" title="Powtarzaj" aria-label="Powtarzaj">
+          <svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M3 7v6h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 17v-6h-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 9 3 6 6 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 15 21 18 18 21" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="progress-wrap" style="width:100%; margin-top:6px;">
+      <div class="time" id="curTime">0:00</div>
+      <input type="range" class="range" id="progress" value="0" min="0" max="100" aria-label="Postęp odtwarzania">
+      <div class="time" id="durTime">0:00</div>
+    </div>
+
+    <div style="width:100%; display:flex; gap:8px; align-items:center; margin-top:8px;">
+      <input type="range" id="vol" min="0" max="1" step="0.01" value="1" class="range" style="max-width:140px" aria-label="Głośność">
+      <div class="small" id="volLabel">100%</div>
+      <div style="flex:1"></div>
+      <div class="small">Format: <span id="formatLabel">—</span></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: inputs + playlist -->
+  <div class="right" aria-hidden="false">
+    <div>
+      <div class="input-row">
+        <input id="urlInput" class="input" type="text" placeholder="Wklej link do MP3/MP4 lub YouTube (np. https://...)" aria-label="Wklej link do pliku">
+        <button class="btn" id="playUrlBtn" title="Odtwórz z linku">Odtwórz</button>
+      </div>
+
+      <div style="height:8px"></div>
+
+      <div class="input-row" style="align-items:center">
+        <label class="file-input" title="Wybierz lokalny plik">
+          <input id="fileInput" type="file" accept="audio/*,video/*" style="display:none">
+          📁 Wybierz plik lokalny
+        </label>
+
+        <div style="flex:1"></div>
+
+        <button class="btn" id="addToPlaylist" title="Dodaj do playlisty">+ Dodaj</button>
+      </div>
+
+      <div class="small" style="margin-top:8px">Wspierane: mp3, m4a, wav, ogg, mp4, webm + YouTube. Możesz przeciągnąć linki/plik na pole playlisty.</div>
+    </div>
+
+    <div style="height:8px"></div>
+
+    <div style="flex:1; overflow:hidden">
+      <div class="playlist" id="playlist" aria-label="Playlista">
+        <!-- track items -->
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="brand">Pro Player • UI by Dorian</div>
+      <div style="display:flex; gap:8px; align-items:center">
+        <button class="btn" id="clearBtn" title="Wyczyść playlistę">Wyczyść</button>
+        <button class="btn" id="downloadBtn" title="Pobierz aktualny plik">Pobierz</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Mini player (hidden initially) -->
+<div id="mini" class="mini hidden" role="dialog" aria-label="Mini player">
+  <div class="art-mini" id="miniArt">
+    <!-- mini cover -->
+  </div>
+  <div class="meta-mini">
+    <div class="t" id="miniTitle">Brak odtwarzania</div>
+    <div class="small" id="miniArtist">—</div>
+  </div>
+  <div class="mini-controls">
+    <button class="btn" id="miniPlay"><svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M7 5v14l11-7L7 5z" fill="white"/></svg></button>
+    <button class="btn" id="miniClose"><svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+</div>
+
+<!-- Hidden media element (used to control playback) -->
+<audio id="audioEl" class="hidden" preload="metadata"></audio>
+<video id="videoEl" class="hidden" preload="metadata" playsinline></video>
+
+<script>
+/* Utilities */
+const el = id => document.getElementById(id);
+const formatTime = s => {
+  if (!isFinite(s)) return "0:00";
+  s = Math.floor(s);
+  const m = Math.floor(s/60);
+  const sec = s%60;
+  return m + ":" + (sec<10? "0"+sec : sec);
+};
+
+/* Elements */
+const audioEl = el('audioEl');
+const videoEl = el('videoEl');
+let activeEl = audioEl; // reference to current playing element
+
+const urlInput = el('urlInput');
+const playUrlBtn = el('playUrlBtn');
+const fileInput = el('fileInput');
+const playBtn = el('playBtn');
+const playIcon = el('playIcon');
+const pauseIcon = el('pauseIcon');
+const prevBtn = el('prevBtn');
+const nextBtn = el('nextBtn');
+const progress = el('progress');
+const curTime = el('curTime');
+const durTime = el('durTime');
+const vol = el('vol');
+const volLabel = el('volLabel');
+const metaTitle = el('metaTitle');
+const metaArtist = el('metaArtist');
+const coverImg = el('coverImg');
+const coverPlaceholder = el('coverPlaceholder');
+const formatLabel = el('formatLabel');
+
+const playlistEl = el('playlist');
+const addToPlaylist = el('addToPlaylist');
+const clearBtn = el('clearBtn');
+const downloadBtn = el('downloadBtn');
+const miniToggle = el('miniToggle');
+const mini = el('mini');
+const miniTitle = el('miniTitle');
+const miniArtist = el('miniArtist');
+const miniPlay = el('miniPlay');
+const miniClose = el('miniClose');
+const miniArt = el('miniArt');
+const artwork = el('artwork');
+
+/* Playlist data */
+let playlist = [];
+let currentIndex = -1;
+let loopMode = false;
+
+/* YouTube detection -> provides embed url but we cannot play audio track directly from YT due to CORS; embed in iframe approach */
+function getYouTubeEmbedId(url){
+  const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/))([A-Za-z0-9_-]{6,})/);
+  return m ? m[1] : null;
+}
+
+/* Load track object into player */
+function loadTrack(index){
+  if (index < 0 || index >= playlist.length) return;
+  currentIndex = index;
+  const t = playlist[index];
+  // pause current
+  if (!activeEl.paused) activeEl.pause();
+
+  // cleanup previous srcs and hide elements
+  audioEl.classList.add('hidden'); videoEl.classList.add('hidden');
+  audioEl.removeAttribute('src'); videoEl.removeAttribute('src');
+  audioEl.load(); videoEl.load();
+
+  if (t.type === 'youtube') {
+    // open in iframe overlay within artwork (replace artwork content)
+    // create iframe
+    const iframe = document.createElement('iframe');
+    iframe.src = `https://www.youtube.com/embed/${t.id}?autoplay=1&controls=1`;
+    iframe.allow = 'autoplay; encrypted-media';
+    iframe.style.width = '100%';
+    iframe.style.height = '100%';
+    iframe.frameBorder = '0';
+    // clear artwork and place iframe
+    artwork.innerHTML = '';
+    artwork.appendChild(iframe);
+    // meta
+    metaTitle.textContent = t.title || 'YouTube video';
+    metaArtist.textContent = t.author || 'YouTube';
+    formatLabel.textContent = 'YouTube';
+    activeEl = videoEl; // keep reference, though playback handled in iframe
+  } else {
+    // restore artwork area
+    artwork.innerHTML = '';
+    artwork.appendChild(coverImg);
+    artwork.appendChild(coverPlaceholder);
+
+    // set cover if provided
+    if (t.cover) {
+      coverImg.src = t.cover;
+      coverImg.classList.remove('hidden');
+      coverPlaceholder.classList.add('hidden');
+    } else {
+      coverImg.classList.add('hidden');
+      coverPlaceholder.classList.remove('hidden');
+    }
+
+    if (t.type === 'audio') {
+      audioEl.src = t.url;
+      activeEl = audioEl;
+      formatLabel.textContent = t.ext.toUpperCase();
+    } else {
+      videoEl.src = t.url;
+      activeEl = videoEl;
+      formatLabel.textContent = t.ext.toUpperCase();
+    }
+    activeEl.load();
+    activeEl.play().catch(()=>{}); // play
+  }
+
+  // UI active track
+  Array.from(playlistEl.children).forEach((c,i)=> c.classList.toggle('active', i===index));
+  // update meta
+  metaTitle.textContent = t.title || t.name || (t.type==='youtube' ? 'YouTube' : (t.ext || '').toUpperCase());
+  metaArtist.textContent = t.artist || t.author || t.url;
+  miniTitle.textContent = metaTitle.textContent;
+  miniArtist.textContent = metaArtist.textContent;
+
+  // show playing icon
+  playIcon.classList.add('hidden'); pauseIcon.classList.remove('hidden');
+}
+
+/* Playback controls */
+function togglePlay(){
+  if (activeEl === videoEl && activeEl.src && !activeEl.paused) {
+    activeEl.pause();
+    playIcon.classList.remove('hidden'); pauseIcon.classList.add('hidden');
+    return;
+  }
+  if (activeEl.paused) {
+    activeEl.play().catch(()=>{});
+    playIcon.classList.add('hidden'); pauseIcon.classList.remove('hidden');
+  } else {
+    activeEl.pause();
+    playIcon.classList.remove('hidden'); pauseIcon.classList.add('hidden');
+  }
+}
+
+playBtn.addEventListener('click', togglePlay);
+miniPlay.addEventListener('click', togglePlay);
+
+/* Next / Prev */
+prevBtn.addEventListener('click', ()=> {
+  if (currentIndex > 0) loadTrack(currentIndex-1);
+});
+nextBtn.addEventListener('click', ()=> {
+  if (currentIndex+1 < playlist.length) loadTrack(currentIndex+1);
+});
+
+/* Progress updates */
+function attachProgressHandlers(){
+  // remove possible previous listeners
+  [audioEl, videoEl].forEach(media=>{
+    media.ontimeupdate = ()=> {
+      if (media.duration && media === activeEl) {
+        progress.max = Math.floor(media.duration);
+        progress.value = Math.floor(media.currentTime);
+        curTime.textContent = formatTime(media.currentTime);
+        durTime.textContent = formatTime(media.duration);
+      }
+    };
+    media.onended = ()=> {
+      playIcon.classList.remove('hidden'); pauseIcon.classList.add('hidden');
+      if (loopMode) {
+        activeEl.currentTime = 0;
+        activeEl.play().catch(()=>{});
+      } else {
+        // auto next
+        if (currentIndex+1 < playlist.length) loadTrack(currentIndex+1);
+      }
+    };
+    media.onplay = ()=>{ playIcon.classList.add('hidden'); pauseIcon.classList.remove('hidden'); };
+    media.onpause = ()=>{ playIcon.classList.remove('hidden'); pauseIcon.classList.add('hidden'); };
+  });
+}
+attachProgressHandlers();
+
+progress.addEventListener('input', e => {
+  const v = Number(e.target.value);
+  if (activeEl.duration) {
+    activeEl.currentTime = v;
+    curTime.textContent = formatTime(v);
+  }
+});
+
+/* Volume control */
+vol.addEventListener('input', e => {
+  const v = Number(e.target.value);
+  audioEl.volume = v;
+  videoEl.volume = v;
+  volLabel.textContent = Math.round(v*100) + '%';
+});
+
+/* URL play */
+playUrlBtn.addEventListener('click', ()=> {
+  const url = urlInput.value.trim();
+  if (!url) return alert('Wklej link.');
+  const ytId = getYouTubeEmbedId(url);
+  if (ytId) {
+    // add to playlist as youtube
+    const item = { type:'youtube', id:ytId, url, title: null, author: null };
+    playlist.unshift(item);
+    renderPlaylist();
+    loadTrack(0);
+    return;
+  }
+  // guess extension
+  const extMatch = url.split('?')[0].split('.').pop().toLowerCase();
+  const audioExts = ['mp3','m4a','wav','ogg','flac'];
+  const videoExts = ['mp4','webm','mov','mkv','ogv'];
+  if (audioExts.includes(extMatch)) {
+    const item = { type:'audio', url, ext:extMatch, title: url.split('/').pop() };
+    playlist.unshift(item);
+    renderPlaylist();
+    loadTrack(0);
+    return;
+  }
+  if (videoExts.includes(extMatch)) {
+    const item = { type:'video', url, ext:extMatch, title: url.split('/').pop() };
+    playlist.unshift(item);
+    renderPlaylist();
+    loadTrack(0);
+    return;
+  }
+  alert('Nie rozpoznano formatu. Wklej bezpośredni link do pliku audio/video lub link YouTube.');
+});
+
+/* Local file selection */
+fileInput.addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  const t = f.type.startsWith('audio') ? 'audio' : 'video';
+  const ext = f.name.split('.').pop().toLowerCase();
+  const item = { type:t, url, ext, name: f.name, file: f };
+  playlist.unshift(item);
+  renderPlaylist();
+  loadTrack(0);
+});
+
+/* Add to playlist button: will take current url input to add without playing */
+addToPlaylist.addEventListener('click', ()=> {
+  const u = urlInput.value.trim();
+  if (!u) return alert('Wklej link, aby dodać.');
+  const ytId = getYouTubeEmbedId(u);
+  if (ytId) {
+    playlist.push({ type:'youtube', id:ytId, url:u, title:null });
+    renderPlaylist(); return;
+  }
+  const ext = u.split('?')[0].split('.').pop().toLowerCase();
+  const audioExts = ['mp3','m4a','wav','ogg','flac'];
+  const videoExts = ['mp4','webm','mov','mkv','ogv'];
+  if (audioExts.includes(ext)) playlist.push({ type:'audio', url:u, ext, title:u.split('/').pop() });
+  else if (videoExts.includes(ext)) playlist.push({ type:'video', url:u, ext, title:u.split('/').pop() });
+  else alert('Nieobsługiwany format do playlisty.');
+  renderPlaylist();
+});
+
+/* Playlist rendering */
+function renderPlaylist(){
+  playlistEl.innerHTML = '';
+  playlist.forEach((t, i) => {
+    const div = document.createElement('div');
+    div.className = 'track' + (i===currentIndex ? ' active' : '');
+    div.title = t.title || t.url;
+    const thumb = document.createElement('div');
+    thumb.style.width = '44px';
+    thumb.style.height = '44px';
+    thumb.style.borderRadius = '8px';
+    thumb.style.flex = '0 0 44px';
+    thumb.style.overflow = 'hidden';
+    thumb.style.background = 'linear-gradient(135deg,var(--accent2),var(--accent1))';
+    if (t.cover) {
+      const im = document.createElement('img'); im.src = t.cover; im.style.width='100%'; im.style.height='100%'; im.style.objectFit='cover';
+      thumb.appendChild(im);
+    } else {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('width','24'); svg.setAttribute('height','24');
+      svg.innerHTML = '<rect width="24" height="24" rx="4" fill="white" fill-opacity="0.06"/><path d="M7 8h10M7 12h6M7 16h10" stroke="white" stroke-opacity="0.9" stroke-linecap="round" stroke-linejoin="round"/>';
+      svg.style.margin = '10px';
+      thumb.appendChild(svg);
+    }
+    const info = document.createElement('div');
+    info.style.minWidth='0';
+    const t1 = document.createElement('div'); t1.style.fontWeight=600; t1.style.fontSize='14px'; t1.style.overflow='hidden'; t1.style.textOverflow='ellipsis'; t1.style.whiteSpace='nowrap';
+    t1.textContent = t.title || t.name || (t.url? t.url.split('/').pop() : '—');
+    const t2 = document.createElement('div'); t2.style.fontSize='12px'; t2.style.color='var(--muted)'; t2.textContent = t.type === 'youtube' ? 'YouTube' : (t.ext || '').toUpperCase();
+    info.appendChild(t1); info.appendChild(t2);
+
+    div.appendChild(thumb); div.appendChild(info);
+
+    // click to play
+    div.addEventListener('click', ()=> loadTrack(i));
+
+    // context: remove button
+    const rem = document.createElement('button');
+    rem.className = 'btn'; rem.style.marginLeft='auto'; rem.title='Usuń';
+    rem.innerHTML = '<svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M8 6v12a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V6M10 6V4a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+    rem.addEventListener('click', (ev)=>{ ev.stopPropagation(); playlist.splice(i,1); if (i===currentIndex) { currentIndex=-1; if (playlist.length) loadTrack(0); else resetPlayer(); } renderPlaylist(); });
+    div.appendChild(rem);
+
+    playlistEl.appendChild(div);
+  });
+}
+
+/* Reset */
+function resetPlayer(){
+  currentIndex = -1;
+  activeEl.pause();
+  audioEl.removeAttribute('src'); videoEl.removeAttribute('src');
+  audioEl.load(); videoEl.load();
+  coverImg.classList.add('hidden'); coverPlaceholder.classList.remove('hidden');
+  metaTitle.textContent = 'Brak odtwarzania';
+  metaArtist.textContent = 'Wklej link, wybierz plik lub YouTube';
+  formatLabel.textContent = '—';
+  curTime.textContent = '0:00'; durTime.textContent='0:00';
+  playIcon.classList.remove('hidden'); pauseIcon.classList.add('hidden');
+}
+
+/* Clear & download */
+clearBtn.addEventListener('click', ()=> { playlist = []; renderPlaylist(); resetPlayer(); });
+downloadBtn.addEventListener('click', ()=> {
+  if (!playlist[currentIndex]) return alert('Brak aktywnego pliku lokalnego do pobrania.');
+  const t = playlist[currentIndex];
+  if (t.file) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(t.file);
+    a.download = t.name || 'file';
+    document.body.appendChild(a); a.click(); a.remove();
+  } else {
+    alert('Pobieranie możliwe tylko dla lokalnych plików dodanych z dysku.');
+  }
+});
+
+/* Loop toggle */
+el('loopBtn').addEventListener('click', ()=> {
+  loopMode = !loopMode;
+  el('loopBtn').style.opacity = loopMode ? '1' : '0.8';
+});
+
+/* Mini player toggle & drag */
+miniToggle.addEventListener('click', ()=> {
+  mini.classList.toggle('hidden');
+});
+miniClose.addEventListener('click', ()=> mini.classList.add('hidden'));
+
+let isDragging=false, dragOffset={x:0,y:0};
+mini.addEventListener('mousedown', (ev)=> {
+  isDragging=true;
+  dragOffset.x = ev.clientX - mini.getBoundingClientRect().left;
+  dragOffset.y = ev.clientY - mini.getBoundingClientRect().top;
+  document.body.style.userSelect='none';
+});
+window.addEventListener('mousemove', (ev)=> {
+  if (!isDragging) return;
+  let x = ev.clientX - dragOffset.x;
+  let y = ev.clientY - dragOffset.y;
+  // keep on-screen
+  const pad = 8;
+  x = Math.max(pad, Math.min(window.innerWidth - mini.offsetWidth - pad, x));
+  y = Math.max(pad, Math.min(window.innerHeight - mini.offsetHeight - pad, y));
+  mini.style.left = x + 'px';
+  mini.style.top = y + 'px';
+  mini.style.right = 'auto';
+  mini.style.bottom = 'auto';
+});
+window.addEventListener('mouseup', ()=> { isDragging=false; document.body.style.userSelect='auto'; });
+
+/* small helper to update mini display */
+function updateMini(){
+  miniTitle.textContent = metaTitle.textContent;
+  miniArtist.textContent = metaArtist.textContent;
+  // cover in mini
+  if (coverImg && !coverImg.classList.contains('hidden')) {
+    miniArt.style.backgroundImage = `url("${coverImg.src}")`;
+    miniArt.style.backgroundSize='cover';
+  } else {
+    miniArt.style.backgroundImage = 'linear-gradient(135deg,var(--accent2),var(--accent1))';
+  }
+}
+
+/* initial placeholder */
+renderPlaylist();
+updateMini();
+
+/* Make progress tick even for audio/video not attached to UI (sync) */
+setInterval(()=> {
+  if (activeEl && !activeEl.paused && activeEl.duration) {
+    progress.max = Math.floor(activeEl.duration);
+    progress.value = Math.floor(activeEl.currentTime);
+    curTime.textContent = formatTime(activeEl.currentTime);
+    durTime.textContent = formatTime(activeEl.duration);
+  }
+  updateMini();
+}, 400);
+
+/* Drag & drop to playlist */
+document.addEventListener('dragover', e=> e.preventDefault());
+document.addEventListener('drop', e=>{
+  e.preventDefault();
+  const dt = e.dataTransfer;
+  if (dt.files && dt.files.length) {
+    // add files
+    Array.from(dt.files).forEach(f=>{
+      const url = URL.createObjectURL(f);
+      const t = f.type.startsWith('audio') ? 'audio' : 'video';
+      playlist.push({ type:t, url, ext: f.name.split('.').pop(), name:f.name, file:f });
+    });
+    renderPlaylist();
+  } else if (dt.getData && dt.getData('text/uri-list')) {
+    const u = dt.getData('text/uri-list');
+    urlInput.value = u;
+    playUrlBtn.click();
+  } else if (dt.getData && dt.getData('text/plain')) {
+    const u = dt.getData('text/plain');
+    urlInput.value = u;
+    playUrlBtn.click();
+  }
+});
+
+/* Accessibility keyboard: space toggles play when focus on player */
+document.addEventListener('keydown', e=>{
+  if (e.code === 'Space' && (document.activeElement === document.body || document.activeElement.closest('.player-wrap'))) {
+    e.preventDefault(); togglePlay();
+  }
+});
+
+</script>
+</body>
+</html>
